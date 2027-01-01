@@ -112,6 +112,7 @@
 | `privacy.html` / `terms.html` | 法務ページ |
 | `scripts/check-project.mjs` | 品質ゲート。静的に読めば分かることを検査する |
 | `tests/check-project.test.mjs` | 品質ゲートそのものを、わざと壊して確かめるテスト |
+| `tests/offline-start.test.mjs` | ネットワークが無くても起動するかのテスト（`sw.js` を動かして確かめる） |
 | `tools/build-sw.mjs` | Service Worker の版を先読み対象の中身から決める（正本のコピー） |
 | `docs/note/` | 旧 GAS 版の note 記事の原稿（当時の記録として残してある） |
 
@@ -264,7 +265,7 @@ Chromebook がメモリ不足でタブを捨てるときの `pagehide` では、
 
 ```bash
 npm run check      # 品質ゲート
-npm test           # 品質ゲートそのものを、わざと壊して確かめるテスト
+npm test           # 品質ゲートをわざと壊して確かめるテストと、圏外で起動するかのテスト
 npm run build:sw   # sw.js の版を先読み対象の中身から決めなおす
 npm run ci         # 上の3つを順に（build:sw は --check）
 ```

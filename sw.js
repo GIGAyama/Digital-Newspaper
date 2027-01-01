@@ -12,7 +12,7 @@
  */
 const CACHE_PREFIX = 'digital-newspaper-';
 // APP_VERSION は手で上げない。node tools/build-sw.mjs が先読み対象の中身から自動で決める
-const APP_VERSION = 'v94b2d65e'; /* __APP_VERSION__ */
+const APP_VERSION = 'vaa55a3de'; /* __APP_VERSION__ */
 const CACHE_NAME = CACHE_PREFIX + APP_VERSION;
 
 const APP_SHELL = [
@@ -23,13 +23,15 @@ const APP_SHELL = [
   './',
   './index.html',
   './offline.html',
+  './privacy.html',
+  './terms.html',
   './manifest.webmanifest',
   './favicon.png',
   './vendor/peerjs-1.5.2.min.js',
   './vendor/qr-creator-1.0.0.min.js',
   // 利用規約・プライバシーの行き先を出す部品。先読みに入れておかないと、
-  // オフラインで開いたときだけフッターのリンクが 1 本も出ない
-  // （行き先そのものは開けなくても、どこにあるかは見えているほうがいい）。
+  // オフラインで開いたときだけフッターのリンクが 1 本も出ない。
+  // 行き先の privacy.html と terms.html も先読みしてあるので、圏外でも読める。
   './web/giga-app-links.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -41,6 +43,18 @@ const APP_SHELL = [
 // 実行時にキャッシュしてよい外部ホスト。フォントだけ。
 // 実行コードは1バイトも外から取らないので、ここにスクリプトのホストは並ばない。
 const RUNTIME_CACHE_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+
+// 開いたページの控えを、何の名前で入れるか。APP_SHELL に無いページは null（控えない）。
+// ⚠️ どのページも './index.html' の名前で入れないこと。以前はそうしていて、
+//    プライバシーポリシーや利用規約を1回見るだけで、アプリ本体の控えが
+//    そのページに入れかわり、次に圏外で開くとアプリが出なかった。
+//    tests/offline-start.test.mjs が見張っている。
+const HOME_PATH = new URL('./', self.location.href).pathname;
+function pageKeyOf(url) {
+  if (!url.pathname.startsWith(HOME_PATH)) return null;
+  const key = './' + (url.pathname.slice(HOME_PATH.length) || 'index.html');
+  return APP_SHELL.includes(key) ? key : null;
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -82,20 +96,24 @@ self.addEventListener('fetch', (event) => {
 
   // ページ本体はネットワーク優先（更新を確実に取得）、オフライン時はキャッシュへ
   if (request.mode === 'navigate') {
+    const pageKey = pageKeyOf(url);
     event.respondWith(
       fetch(request)
         .then((response) => {
           // エラーページ(404/5xx)をオフライン用に焼き込まないよう ok のときだけ保存する
-          if (response && response.ok) {
+          if (pageKey && response && response.ok) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put(pageKey, copy));
           }
           return response;
         })
+        // そのページの控え → アプリ本体 → offline.html の順に出す。
         // index.html すら入っていない（初回起動が圏外だった等）ときに
         // ブラウザ既定の白い画面を見せないよう offline.html を出す。
         .catch(async () =>
-          (await caches.match('./index.html')) || (await caches.match('./offline.html'))
+          (pageKey && (await caches.match(pageKey)))
+            || (await caches.match('./index.html'))
+            || (await caches.match('./offline.html'))
         )
     );
     return;
